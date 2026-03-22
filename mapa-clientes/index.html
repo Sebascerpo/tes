@@ -266,6 +266,42 @@
             padding-right: 4px;
         }
 
+        .vendor-group {
+            border: 1px solid rgba(104, 71, 33, 0.1);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.82);
+            padding: 10px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .vendor-group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .vendor-group-header label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vendor-group-header input {
+            accent-color: var(--accent);
+            width: 16px;
+            height: 16px;
+        }
+
+        .vendor-group-list {
+            display: grid;
+            gap: 6px;
+        }
+
         .vendor-item {
             display: flex;
             align-items: center;
@@ -545,13 +581,13 @@
 
         @media (max-width: 980px) {
             body {
-                overflow: auto;
+                overflow: hidden;
             }
 
             #app,
             #map,
             .shell {
-                height: auto;
+                height: 100vh;
                 min-height: 100vh;
             }
 
@@ -567,7 +603,8 @@
             }
 
             #map {
-                min-height: 58vh;
+                height: 100vh;
+                min-height: 100vh;
             }
 
             .panel-content {
@@ -618,7 +655,8 @@
             }
 
             #map {
-                min-height: 50vh;
+                height: 100vh;
+                min-height: 100vh;
             }
         }
     </style>
@@ -682,10 +720,6 @@
                             <div class="day-toolbar" id="dayToolbar"></div>
                         </div>
 
-                        <div class="actions">
-                            <button class="solid-button" id="fitButton" type="button">Centrar resultados</button>
-                            <button class="ghost-button" id="resetButton" type="button">Resetear filtros</button>
-                        </div>
                     </section>
 
                     <section class="legend-box">
@@ -698,6 +732,11 @@
                         </div>
                         <div class="legend-items" id="legendItems"></div>
                     </section>
+
+                    <div class="actions">
+                        <button class="solid-button" id="fitButton" type="button">Centrar resultados</button>
+                        <button class="ghost-button" id="resetButton" type="button">Resetear filtros</button>
+                    </div>
 
                     <div class="footer-note">
                         Fuente: <code>clientes_mapa.csv</code>. Los puntos con coordenadas validas provienen de la base depurada y conservan la informacion basica del cliente para el popup.
@@ -749,14 +788,77 @@
             SIN_DIA: "#94a3b8"
         };
 
-        const VENDOR_PALETTE = [
-            "#FFB300", "#803E75", "#FF6800", "#A6BDD7", "#C10020", "#CEA262",
-            "#817066", "#007D34", "#F6768E", "#00538A", "#FF7A5C", "#53377A",
-            "#FF8E00", "#B32851", "#F4C800", "#7F180D", "#93AA00", "#593315",
-            "#F13A13", "#232C16", "#00A1C2", "#4B9CD3", "#E41A1C", "#377EB8",
-            "#4DAF4A", "#984EA3", "#FF7F00", "#A65628", "#F781BF", "#999999",
-            "#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F"
+        const TMD_PRIORITY_PALETTE = [
+            "#d73027",
+            "#313695",
+            "#1a9850",
+            "#fdae61",
+            "#7b3294",
+            "#00a6ca",
+            "#f46d43",
+            "#66a61e",
+            "#c51b7d",
+            "#3a0ca3",
+            "#ffba08",
+            "#008080",
+            "#ef476f",
+            "#8c564b",
+            "#9ef01a",
+            "#0077b6",
+            "#f94144",
+            "#6a4c93",
+            "#2ec4b6",
+            "#e9c46a",
+            "#2d6a4f",
+            "#ff006e",
+            "#577590",
+            "#bc6c25",
+            "#9d4edd",
+            "#40916c"
         ];
+
+        function generateDistinctPalette(count, offset = 0) {
+            if (count <= 0) {
+                return [];
+            }
+
+            const step = count > 60 ? 3 : count > 40 ? 4 : 5;
+            const candidates = [];
+            for (let hue = 0; hue < 360; hue += step) {
+                candidates.push(hue);
+            }
+
+            const hues = [candidates[0]];
+            while (hues.length < count) {
+                let bestHue = candidates[0];
+                let bestScore = -1;
+                candidates.forEach((candidate) => {
+                    if (hues.includes(candidate)) {
+                        return;
+                    }
+                    let minDist = Infinity;
+                    hues.forEach((existing) => {
+                        const diff = Math.abs(candidate - existing);
+                        const dist = Math.min(diff, 360 - diff);
+                        if (dist < minDist) {
+                            minDist = dist;
+                        }
+                    });
+                    if (minDist > bestScore) {
+                        bestScore = minDist;
+                        bestHue = candidate;
+                    }
+                });
+                hues.push(bestHue);
+            }
+
+            return hues.map((hue, index) => {
+                const shiftedHue = (hue + offset) % 360;
+                const lightness = 42 + (index % 3) * 12;
+                const saturation = 78 - (index % 2) * 8;
+                return `hsl(${shiftedHue} ${saturation}% ${Math.min(lightness, 68)}%)`;
+            });
+        }
 
         const map = L.map("map", {
             preferCanvas: true,
@@ -779,7 +881,8 @@
             selectedDay: "ALL",
             dayButtons: [],
             vendorColors: new Map(),
-            vendors: []
+            vendors: [],
+            vendorGroups: new Map()
         };
 
         const elements = {
@@ -855,7 +958,9 @@
         }
 
         function matchesFilters(client) {
-            const vendorMatch = !state.selectedVendors || state.selectedVendors.has(client.vendorKey);
+            const vendorMatch = state.selectedVendors === null
+                ? true
+                : state.selectedVendors.size > 0 && state.selectedVendors.has(client.vendorKey);
             const dayMatch = state.selectedDay === "ALL" || client.visitDays.includes(state.selectedDay);
             return vendorMatch && dayMatch;
         }
@@ -954,7 +1059,7 @@
             }
 
             elements.legendCount.textContent = `${sortedEntries.length} grupos`;
-            elements.legendMode.textContent = !state.selectedVendors || state.selectedVendors.size > 1
+            elements.legendMode.textContent = state.selectedVendors === null || state.selectedVendors.size > 1
                 ? "Coloreando por vendedor"
                 : "Coloreando por dia de visita";
         }
@@ -963,18 +1068,20 @@
             const visibleVendors = new Set(clients.map((client) => client.vendorKey));
             elements.visibleCount.textContent = clients.length.toLocaleString("es-CO");
             elements.vendorCount.textContent = visibleVendors.size.toLocaleString("es-CO");
-            elements.colorMode.textContent = !state.selectedVendors || state.selectedVendors.size > 1 ? "Vendedor" : "Dia";
+            elements.colorMode.textContent = state.selectedVendors === null || state.selectedVendors.size > 1 ? "Vendedor" : "Dia";
 
             if (!clients.length) {
                 elements.statusBadge.textContent = "Sin resultados con los filtros actuales";
                 return;
             }
 
-            const vendorText = !state.selectedVendors
+            const vendorText = state.selectedVendors === null
                 ? "Todos los vendedores"
-                : state.selectedVendors.size === 1
-                    ? `Vendedor ${[...state.selectedVendors][0]}`
-                    : `${state.selectedVendors.size} vendedores`;
+                : state.selectedVendors.size === 0
+                    ? "Sin vendedores"
+                    : state.selectedVendors.size === 1
+                        ? `Vendedor ${[...state.selectedVendors][0]}`
+                        : `${state.selectedVendors.size} vendedores`;
             const dayText = state.selectedDay === "ALL" ? "todos los dias" : (DAY_LABELS[state.selectedDay] || state.selectedDay);
             elements.statusBadge.textContent = `${clients.length.toLocaleString("es-CO")} clientes · ${vendorText} · ${dayText}`;
         }
@@ -1015,13 +1122,47 @@
 
         function buildVendorColors(vendors) {
             state.vendorColors = new Map();
-            vendors.forEach(([value], index) => {
-                if (index < VENDOR_PALETTE.length) {
-                    state.vendorColors.set(value, VENDOR_PALETTE[index]);
+            const tmdVendors = vendors.filter(([value]) => String(value).toUpperCase().startsWith("TMD"));
+            const otherVendors = vendors.filter(([value]) => !String(value).toUpperCase().startsWith("TMD"));
+
+            const otherPalette = generateDistinctPalette(otherVendors.length, 17);
+
+            tmdVendors.forEach(([value], index) => {
+                if (TMD_PRIORITY_PALETTE[index]) {
+                    state.vendorColors.set(value, TMD_PRIORITY_PALETTE[index]);
                     return;
                 }
                 state.vendorColors.set(value, generateVendorColor(index));
             });
+
+            otherVendors.forEach(([value], index) => {
+                if (otherPalette[index]) {
+                    state.vendorColors.set(value, otherPalette[index]);
+                    return;
+                }
+                state.vendorColors.set(value, generateVendorColor(index + tmdVendors.length));
+            });
+
+            const tmdOverrides = new Map([
+                ["TMD1622", "#264653"],
+                ["TMD1626", "#ff8c00"]
+            ]);
+
+            tmdOverrides.forEach((color, code) => {
+                if (state.vendorColors.has(code)) {
+                    state.vendorColors.set(code, color);
+                }
+            });
+        }
+
+        function getVendorGroup(code) {
+            if (!code) {
+                return "OTROS";
+            }
+            const normalized = code.toUpperCase();
+            const groups = ["MMD", "MNMD", "MXMD", "TMD"];
+            const found = groups.find((group) => normalized.startsWith(group));
+            return found || "OTROS";
         }
 
         function populateVendorFilter() {
@@ -1032,18 +1173,47 @@
             state.vendors = vendors;
             buildVendorColors(vendors);
 
-            elements.vendorList.innerHTML = "";
+            const grouped = new Map();
             vendors.forEach(([value, label]) => {
-                const item = document.createElement("div");
-                item.className = "vendor-item";
-                item.innerHTML = `
-                    <label>
-                        <input type="checkbox" value="${value}" class="vendor-check" />
-                        <span>${label}</span>
-                    </label>
-                    <span class="vendor-swatch" style="background:${vendorColor(value)}"></span>
+                const group = getVendorGroup(value);
+                if (!grouped.has(group)) {
+                    grouped.set(group, []);
+                }
+                grouped.get(group).push([value, label]);
+            });
+            state.vendorGroups = grouped;
+
+            elements.vendorList.innerHTML = "";
+
+            [...grouped.entries()].forEach(([groupName, groupVendors]) => {
+                const group = document.createElement("div");
+                group.className = "vendor-group";
+                group.innerHTML = `
+                    <div class="vendor-group-header">
+                        <label>
+                            <input type="checkbox" class="group-check" data-group="${groupName}" />
+                            <span>${groupName}</span>
+                        </label>
+                        <span>${groupVendors.length} vendedores</span>
+                    </div>
+                    <div class="vendor-group-list"></div>
                 `;
-                elements.vendorList.appendChild(item);
+
+                const groupList = group.querySelector(".vendor-group-list");
+                groupVendors.forEach(([value, label]) => {
+                    const item = document.createElement("div");
+                    item.className = "vendor-item";
+                    item.innerHTML = `
+                        <label>
+                            <input type="checkbox" value="${value}" class="vendor-check" data-group="${groupName}" />
+                            <span>${label}</span>
+                        </label>
+                        <span class="vendor-swatch" style="background:${vendorColor(value)}"></span>
+                    `;
+                    groupList.appendChild(item);
+                });
+
+                elements.vendorList.appendChild(group);
             });
         }
 
@@ -1055,6 +1225,7 @@
                 complete: ({ data }) => {
                     state.raw = data
                         .map(parseClient)
+                        .filter((client) => client.vendorKey !== "99")
                         .filter((client) => Number.isFinite(client.latitud) && Number.isFinite(client.longitud));
 
                     populateVendorFilter();
@@ -1075,21 +1246,39 @@
             });
         }
 
+        function updateGroupCheckbox(groupName) {
+            const groupChecks = elements.vendorList.querySelectorAll(`.vendor-check[data-group="${groupName}"]`);
+            const groupToggle = elements.vendorList.querySelector(`.group-check[data-group="${groupName}"]`);
+            if (!groupToggle) {
+                return;
+            }
+            const total = groupChecks.length;
+            const checked = [...groupChecks].filter((check) => check.checked).length;
+            groupToggle.checked = total > 0 && checked === total;
+        }
+
         function collectSelectedVendors() {
             const checks = elements.vendorList.querySelectorAll(".vendor-check");
             const selected = [...checks].filter((check) => check.checked).map((check) => check.value);
             if (!selected.length) {
-                state.selectedVendors = null;
-                elements.vendorAll.checked = true;
+                state.selectedVendors = new Set();
+                elements.vendorAll.checked = false;
                 return;
             }
             state.selectedVendors = new Set(selected);
             elements.vendorAll.checked = selected.length === state.vendors.length;
+
+            const groups = new Set([...checks].map((check) => check.dataset.group));
+            groups.forEach(updateGroupCheckbox);
         }
 
         function syncVendorCheckboxes(selectAll) {
             const checks = elements.vendorList.querySelectorAll(".vendor-check");
             checks.forEach((check) => {
+                check.checked = selectAll;
+            });
+            const groupToggles = elements.vendorList.querySelectorAll(".group-check");
+            groupToggles.forEach((check) => {
                 check.checked = selectAll;
             });
             state.selectedVendors = selectAll ? null : new Set();
@@ -1104,6 +1293,15 @@
 
         elements.vendorList.addEventListener("change", (event) => {
             if (!event.target.classList.contains("vendor-check")) {
+                if (event.target.classList.contains("group-check")) {
+                    const groupName = event.target.dataset.group;
+                    const groupChecks = elements.vendorList.querySelectorAll(`.vendor-check[data-group="${groupName}"]`);
+                    groupChecks.forEach((check) => {
+                        check.checked = event.target.checked;
+                    });
+                    collectSelectedVendors();
+                    render();
+                }
                 return;
             }
             collectSelectedVendors();
