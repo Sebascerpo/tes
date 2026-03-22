@@ -1,25 +1,30 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mapa De Clientes NKM</title>
+    <link rel="icon" type="image/png" href="./unilever-logo.png" />
+    <link rel="apple-touch-icon" href="./unilever-logo.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+        rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <style>
         :root {
-            --bg: #f3efe4;
-            --panel: rgba(255, 252, 246, 0.9);
-            --panel-strong: rgba(255, 248, 235, 0.96);
+            --bg: #f1f6ff;
+            --panel: rgba(245, 249, 255, 0.9);
+            --panel-strong: rgba(233, 242, 255, 0.96);
             --border: rgba(104, 71, 33, 0.16);
             --text: #1d1b16;
             --muted: #665d51;
-            --accent: #d97706;
-            --accent-soft: rgba(217, 119, 6, 0.12);
+            --accent: #1d4ed8;
+            --accent-soft: rgba(29, 78, 216, 0.14);
             --shadow: 0 18px 50px rgba(45, 28, 8, 0.18);
             --radius: 24px;
         }
@@ -33,8 +38,8 @@
             margin: 0;
             height: 100%;
             background:
-                radial-gradient(circle at top left, rgba(245, 158, 11, 0.22), transparent 30%),
-                radial-gradient(circle at bottom right, rgba(14, 165, 233, 0.18), transparent 28%),
+                radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(14, 116, 144, 0.18), transparent 28%),
                 var(--bg);
             color: var(--text);
             font-family: "IBM Plex Sans", sans-serif;
@@ -93,7 +98,7 @@
             pointer-events: none;
         }
 
-        .panel > * {
+        .panel>* {
             position: relative;
             z-index: 1;
         }
@@ -103,6 +108,24 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-logo {
+            height: 36px;
+            width: auto;
+            max-width: 64px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px;
+            box-shadow: 0 10px 20px rgba(30, 58, 138, 0.18);
+            object-fit: contain;
+            object-position: center;
         }
 
         .panel-toggle {
@@ -119,7 +142,7 @@
 
         .panel-toggle:hover {
             transform: translateY(-1px);
-            background: rgba(29, 27, 22, 0.14);
+            background: rgba(29, 78, 216, 0.14);
         }
 
         .panel-content {
@@ -364,8 +387,8 @@
 
         .day-chip.active {
             background: var(--accent-soft);
-            border-color: rgba(217, 119, 6, 0.4);
-            color: #8a4b00;
+            border-color: rgba(29, 78, 216, 0.4);
+            color: #1e3a8a;
         }
 
         .actions {
@@ -384,9 +407,9 @@
         }
 
         .solid-button {
-            background: linear-gradient(135deg, #d97706, #ea580c);
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
             color: white;
-            box-shadow: 0 12px 24px rgba(217, 119, 6, 0.24);
+            box-shadow: 0 12px 24px rgba(29, 78, 216, 0.24);
         }
 
         .ghost-button {
@@ -482,13 +505,19 @@
             z-index: 520;
             padding: 10px 14px;
             border-radius: 999px;
-            border: 1px solid rgba(104, 71, 33, 0.2);
-            background: rgba(255, 248, 235, 0.95);
+            border: 1px solid rgba(29, 78, 216, 0.3);
+            background: rgba(29, 78, 216, 0.12);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
             box-shadow: var(--shadow);
             display: none;
+            color: var(--text);
+        }
+
+        .panel-toggle-floating:hover {
+            background: rgba(29, 78, 216, 0.2);
+            transform: translateY(-1px);
         }
 
         body.panel-collapsed .panel-toggle-floating {
@@ -661,6 +690,7 @@
         }
     </style>
 </head>
+
 <body>
     <div id="app">
         <div id="map"></div>
@@ -668,14 +698,18 @@
         <div class="loading" id="loading">
             <div class="loading-card">
                 <strong>Cargando mapa</strong>
-                <p>Estamos leyendo el CSV general de clientes y preparando los filtros por vendedor y dias de visita.</p>
+                <p>Estamos leyendo el CSV general de clientes y preparando los filtros por vendedor y dias de visita.
+                </p>
             </div>
         </div>
 
         <div class="shell">
             <aside class="panel">
                 <div class="panel-header">
-                    <span class="eyebrow">NKM · mapa comercial</span>
+                    <div class="brand">
+                        <img src="./unilever-logo.png" alt="Unilever" class="brand-logo" />
+                        <span class="eyebrow">NKM · mapa comercial</span>
+                    </div>
                     <button class="panel-toggle" id="collapsePanel" type="button">Ocultar</button>
                 </div>
 
@@ -683,7 +717,7 @@
                     <div class="hero">
                         <h1>Clientes por vendedor, dia y zona</h1>
                         <p>
-                            El mapa usa un unico CSV con todos los clientes. Si seleccionas un solo vendedor, los puntos cambian a colores por dia de visita.
+                            Si seleccionas un solo vendedor, los puntos cambian a colores por dia de visita.
                             Si mantienes todos los vendedores, cada vendedor conserva su propio color.
                         </p>
                     </div>
@@ -739,7 +773,8 @@
                     </div>
 
                     <div class="footer-note">
-                        Fuente: <code>clientes_mapa.csv</code>. Los puntos con coordenadas validas provienen de la base depurada y conservan la informacion basica del cliente para el popup.
+                        Fuente: Los puntos con coordenadas validas provienen de la base
+                        de datos al 19 de marzo de 2025
                     </div>
                 </div>
             </aside>
@@ -1333,4 +1368,5 @@
         loadCsv();
     </script>
 </body>
+
 </html>
