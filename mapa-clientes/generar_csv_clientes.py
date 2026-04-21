@@ -56,11 +56,18 @@ def build_popup_name(row: pd.Series) -> str:
 
 def main() -> None:
     project_dir = Path(__file__).resolve().parent.parent
-    input_file = project_dir / "clientes_por_asesor_depurado.xlsx"
+    input_candidates = [
+        project_dir / "base-de-datos-nkm.xlsx",
+        project_dir / "base-de-datos-NKM.xlsx",
+        project_dir / "clientes_por_asesor_depurado.xlsx",
+    ]
+    input_file = next((path for path in input_candidates if path.exists()), None)
+    if input_file is None:
+        raise FileNotFoundError(
+            "No se encontró una base de clientes válida. Esperaba base-de-datos-nkm.xlsx, "
+            "base-de-datos-NKM.xlsx o clientes_por_asesor_depurado.xlsx en la raiz del proyecto."
+        )
     output_file = Path(__file__).resolve().parent / "clientes_mapa.csv"
-
-    workbook = pd.ExcelFile(input_file)
-    frames: list[pd.DataFrame] = []
 
     usecols = [
         "Cod Cliente",
@@ -82,12 +89,7 @@ def main() -> None:
         "Coordenada X",
     ]
 
-    for sheet_name in workbook.sheet_names:
-        if sheet_name == "Resumen":
-            continue
-        frames.append(pd.read_excel(input_file, sheet_name=sheet_name, usecols=usecols))
-
-    df = pd.concat(frames, ignore_index=True)
+    df = pd.read_excel(input_file, usecols=usecols)
     df["Coordenada Y"] = pd.to_numeric(df["Coordenada Y"], errors="coerce")
     df["Coordenada X"] = pd.to_numeric(df["Coordenada X"], errors="coerce")
     df = df.dropna(subset=["Coordenada Y", "Coordenada X"]).copy()
