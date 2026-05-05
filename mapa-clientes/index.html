@@ -392,13 +392,13 @@
         }
 
         .actions {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 10px;
         }
 
         .ghost-button,
         .solid-button {
-            flex: 1;
             padding: 12px 14px;
             border-radius: 16px;
             border: 1px solid rgba(104, 71, 33, 0.12);
@@ -526,22 +526,182 @@
             gap: 8px;
         }
 
+        .locate-button {
+            grid-column: 1 / -1;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(104, 71, 33, 0.12);
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+            background: rgba(255, 255, 255, 0.82);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .locate-button:hover {
+            transform: translateY(-1px);
+        }
+
+        .locate-button.active {
+            background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+            color: white;
+            border-color: rgba(14, 165, 233, 0.4);
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.3);
+        }
+
+        .user-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #0ea5e9;
+            border: 3px solid white;
+            box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .user-pulse {
+            animation: userPulse 2s ease-out infinite;
+        }
+
+        @keyframes userPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.5);
+            }
+
+            70% {
+                box-shadow: 0 0 0 20px rgba(14, 165, 233, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(14, 165, 233, 0);
+            }
+        }
+
         .leaflet-popup-content-wrapper {
             border-radius: 18px;
             box-shadow: 0 16px 34px rgba(31, 26, 18, 0.2);
         }
 
         .leaflet-popup-content {
-            margin: 16px 18px;
-            min-width: 250px;
+            margin: 14px 16px;
+            min-width: 260px;
             font-family: "IBM Plex Sans", sans-serif;
         }
 
+        .leaflet-popup-content a.popup-nav-button {
+            color: #ffffff !important;
+        }
+
+        .popup-card {
+            display: grid;
+            gap: 10px;
+        }
+
+        .popup-header {
+            display: grid;
+            gap: 4px;
+        }
+
         .popup-title {
-            margin: 0 0 8px;
+            margin: 0;
             font-family: "Space Grotesk", sans-serif;
-            font-size: 18px;
-            line-height: 1.05;
+            font-size: 17px;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .popup-subtitle {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+
+        .popup-divider {
+            height: 1px;
+            background: rgba(104, 71, 33, 0.1);
+        }
+
+        .popup-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 6px 12px;
+            font-size: 13px;
+        }
+
+        .popup-grid dt {
+            color: var(--muted);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .popup-grid dd {
+            margin: 0;
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .popup-badge {
+            display: inline-flex;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .popup-badge-active {
+            background: rgba(16, 185, 129, 0.12);
+            color: #059669;
+        }
+
+        .popup-badge-inactive {
+            background: rgba(239, 68, 68, 0.12);
+            color: #dc2626;
+        }
+
+        .popup-nav {
+            display: flex;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .popup-nav-button {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: none;
+            font-family: "IBM Plex Sans", sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .popup-nav-button:hover {
+            transform: translateY(-1px);
+        }
+
+        .popup-nav-maps {
+            background: #0b3d91;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(11, 61, 145, 0.35);
+        }
+
+        .popup-nav-waze {
+            background: #005f73;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(0, 95, 115, 0.35);
         }
 
         .popup-list {
@@ -661,7 +821,7 @@
             }
 
             .actions {
-                flex-direction: column;
+                grid-template-columns: 1fr;
             }
 
             .legend-box {
@@ -770,6 +930,8 @@
                     <div class="actions">
                         <button class="solid-button" id="fitButton" type="button">Centrar resultados</button>
                         <button class="ghost-button" id="resetButton" type="button">Resetear filtros</button>
+                        <button class="locate-button" id="locateButton" type="button">&#x1F4CD; Mi
+                            ubicaci&#243;n</button>
                     </div>
 
                     <div class="footer-note">
@@ -1049,17 +1211,38 @@
         }
 
         function createPopup(client) {
+            const estadoClass = (client.estado || "").toLowerCase() === "activo" ? "popup-badge-active" : "popup-badge-inactive";
             return `
-                <article>
-                    <h3 class="popup-title">${client.cliente_label || "Cliente"}</h3>
-                    <ul class="popup-list">
-                        <li><strong>Vendedor:</strong> ${client.vendorLabel}</li>
-                        <li><strong>Dias:</strong> ${client.visitLabel}</li>
-                        <li><strong>Direccion:</strong> ${client.direccion || "Sin direccion"}</li>
-                        <li><strong>Ciudad:</strong> ${client.ciudad || "Sin ciudad"}${client.barrio ? ` · ${client.barrio}` : ""}</li>
-                        <li><strong>Telefono:</strong> ${client.telefono || "Sin telefono"}</li>
-                        <li><strong>Canal:</strong> ${client.canal || "Sin canal"}</li>
-                    </ul>
+                <article class="popup-card">
+                    <div class="popup-header">
+                        <h3 class="popup-title">${client.cliente_label || "Cliente"}</h3>
+                        <div class="popup-subtitle">${client.razon_social && client.razon_social !== client.cliente_label ? client.razon_social : ""}</div>
+                    </div>
+                    <div class="popup-divider"></div>
+                    <dl class="popup-grid">
+                        <dt>Codigo</dt>
+                        <dd>${client.cliente_id || "-"}</dd>
+                        <dt>Vendedor</dt>
+                        <dd>${client.vendorLabel}</dd>
+                        <dt>Dias</dt>
+                        <dd>${client.visitLabel}</dd>
+                        <dt>Frecuencia</dt>
+                        <dd>${client.frecuencia_visita || "-"}</dd>
+                        <dt>Direccion</dt>
+                        <dd>${client.direccion || "Sin direccion"}</dd>
+                        <dt>Ciudad</dt>
+                        <dd>${client.ciudad || "-"}${client.barrio ? ` · ${client.barrio}` : ""}</dd>
+                        <dt>Telefono</dt>
+                        <dd>${client.telefono || "-"}</dd>
+                        <dt>Canal</dt>
+                        <dd>${client.canal || "-"}</dd>
+                        <dt>Estado</dt>
+                        <dd><span class="popup-badge ${estadoClass}">${client.estado || "-"}</span></dd>
+                    </dl>
+                    <div class="popup-nav">
+                        <a class="popup-nav-button popup-nav-maps" href="https://www.google.com/maps?q=${client.latitud},${client.longitud}" target="_blank" rel="noopener">Google Maps</a>
+                        <a class="popup-nav-button popup-nav-waze" href="https://www.waze.com/ul?ll=${client.latitud},${client.longitud}&navigate=yes" target="_blank" rel="noopener">Waze</a>
+                    </div>
                 </article>
             `;
         }
@@ -1129,15 +1312,18 @@
                 const color = colorForClient(client);
                 const marker = L.circleMarker([client.latitud, client.longitud], {
                     renderer: canvasRenderer,
-                    radius: 5,
-                    weight: 1,
+                    radius: 6,
+                    weight: 1.5,
                     color,
                     fillColor: color,
-                    fillOpacity: 0.68
+                    fillOpacity: 0.72,
+                    interactive: true
                 });
 
                 marker.bindPopup(createPopup(client), {
-                    maxWidth: 320
+                    maxWidth: 340,
+                    closeButton: true,
+                    autoPan: true
                 });
                 markersLayer.addLayer(marker);
             });
@@ -1363,6 +1549,104 @@
 
         elements.showPanel.addEventListener("click", () => {
             setPanelCollapsed(false);
+        });
+
+        const locateButton = document.getElementById("locateButton");
+        let userMarker = null;
+        let userAccuracyCircle = null;
+        let watchId = null;
+        let isLocating = false;
+
+        const userIcon = L.divIcon({
+            className: "",
+            html: '<div class="user-dot user-pulse"></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+        });
+
+        function startWatchingLocation() {
+            if (!navigator.geolocation) {
+                elements.statusBadge.textContent = "Tu navegador no soporta geolocalizaci\u00f3n";
+                return;
+            }
+
+            isLocating = true;
+            locateButton.classList.add("active");
+            locateButton.innerHTML = "&#x1F4CD; Ubicaci\u00f3n activa";
+
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
+
+                    if (userMarker) {
+                        userMarker.setLatLng([lat, lng]);
+                    } else {
+                        userMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 1000 }).addTo(map);
+                        userMarker.bindPopup("<strong>Tu ubicaci\u00f3n</strong>");
+                    }
+
+                    if (userAccuracyCircle) {
+                        userAccuracyCircle.setLatLng([lat, lng]);
+                        userAccuracyCircle.setRadius(accuracy);
+                    } else {
+                        userAccuracyCircle = L.circle([lat, lng], {
+                            radius: accuracy,
+                            color: "#0ea5e9",
+                            fillColor: "#0ea5e9",
+                            fillOpacity: 0.1,
+                            weight: 1
+                        }).addTo(map);
+                    }
+
+                    if (isLocating && !userMarker._hasCentered) {
+                        map.setView([lat, lng], 15, { animate: true });
+                        userMarker._hasCentered = true;
+                    }
+
+                    elements.statusBadge.textContent = `Ubicaci\u00f3n activa · precisi\u00f3n ~${Math.round(accuracy)}m`;
+                },
+                (error) => {
+                    let msg = "Error de ubicaci\u00f3n";
+                    if (error.code === 1) msg = "Permiso de ubicaci\u00f3n denegado";
+                    else if (error.code === 2) msg = "Ubicaci\u00f3n no disponible";
+                    else if (error.code === 3) msg = "Tiempo de espera agotado";
+                    elements.statusBadge.textContent = msg;
+                    stopWatchingLocation();
+                },
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 5000,
+                    timeout: 15000
+                }
+            );
+        }
+
+        function stopWatchingLocation() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            if (userMarker) {
+                map.removeLayer(userMarker);
+                userMarker = null;
+            }
+            if (userAccuracyCircle) {
+                map.removeLayer(userAccuracyCircle);
+                userAccuracyCircle = null;
+            }
+            isLocating = false;
+            locateButton.classList.remove("active");
+            locateButton.innerHTML = "&#x1F4CD; Mi ubicaci\u00f3n";
+        }
+
+        locateButton.addEventListener("click", () => {
+            if (isLocating) {
+                stopWatchingLocation();
+            } else {
+                startWatchingLocation();
+            }
         });
 
         loadCsv();
