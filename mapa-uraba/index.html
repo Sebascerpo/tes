@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mapa De Clientes Uraba NKM</title>
+    <link rel="icon" type="image/png" href="./unilever-logo.png" />
+    <link rel="apple-touch-icon" href="./unilever-logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        :root {
+            --bg: #f1f6ff;
+            --panel: rgba(245, 249, 255, 0.9);
+            --panel-strong: rgba(233, 242, 255, 0.96);
+            --border: rgba(104, 71, 33, 0.16);
+            --text: #1d1b16;
+            --muted: #665d51;
+            --accent: #1d4ed8;
+            --accent-soft: rgba(29, 78, 216, 0.14);
+            --shadow: 0 18px 50px rgba(45, 28, 8, 0.18);
+            --radius: 24px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            background:
+                radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(14, 116, 144, 0.18), transparent 28%),
+                var(--bg);
+            color: var(--text);
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        body {
+            overflow: hidden;
+        }
+
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            filter: saturate(0.95) contrast(1.02);
+        }
+
+        .shell {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: minmax(320px, 430px) 1fr;
+            pointer-events: none;
+        }
+
+        .panel {
+            position: relative;
+            pointer-events: auto;
+            align-self: stretch;
+            margin: 18px;
+            padding: 22px;
+            border-radius: calc(var(--radius) + 4px);
+            background: linear-gradient(180deg, var(--panel), var(--panel-strong));
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            max-height: calc(100vh - 36px);
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        .panel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(135deg, rgba(217, 119, 6, 0.1), transparent 30%),
+                linear-gradient(210deg, rgba(14, 165, 233, 0.08), transparent 35%);
+            pointer-events: none;
+        }
+
+        .panel>* {
+            position: relative;
+            z-index: 1;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-logo {
+            height: 36px;
+            width: auto;
+            max-width: 64px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px;
+            box-shadow: 0 10px 20px rgba(30, 58, 138, 0.18);
+            object-fit: contain;
+            object-position: center;
+        }
+
+        .panel-toggle {
+            border: none;
+            background: rgba(29, 27, 22, 0.08);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: transform 0.18s ease, background 0.18s ease;
+        }
+
+        .panel-toggle:hover {
+            transform: translateY(-1px);
+            background: rgba(29, 78, 216, 0.14);
+        }
+
+        .panel-content {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            padding-right: 6px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        body.panel-collapsed .panel {
+            transform: translateX(-110%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            width: fit-content;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(29, 27, 22, 0.06);
+            color: var(--muted);
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: var(--accent);
+            box-shadow: 0 0 0 6px rgba(217, 119, 6, 0.14);
+        }
+
+        .hero h1 {
+            margin: 0 0 10px;
+            font-family: "Space Grotesk", sans-serif;
+            font-size: clamp(28px, 3vw, 40px);
+            line-height: 0.95;
+            letter-spacing: -0.04em;
+        }
+
+        .hero p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.55;
+            font-size: 15px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .stat-card {
+            padding: 14px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(104, 71, 33, 0.1);
+        }
+
+        .stat-card span {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .stat-card strong {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 20px;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+
+        .controls {
+            display: grid;
+            gap: 14px;
+        }
+
+        .field {
+            display: grid;
+            gap: 8px;
+        }
+
+        .field label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        select,
+        button {
+            font: inherit;
+        }
+
+        select {
+            width: 100%;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(104, 71, 33, 0.14);
+            background: rgba(255, 255, 255, 0.94);
+            color: var(--text);
+            outline: none;
+        }
+
+        .vendor-box {
+            display: grid;
+            gap: 10px;
+            padding: 12px;
+            border-radius: 18px;
+            border: 1px solid rgba(104, 71, 33, 0.12);
+            background: rgba(255, 255, 255, 0.88);
+        }
+
+        .vendor-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .vendor-toggle input {
+            accent-color: var(--accent);
+            width: 18px;
+            height: 18px;
+        }
+
+        .vendor-list {
+            display: grid;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .vendor-group {
+            border: 1px solid rgba(104, 71, 33, 0.1);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.82);
+            padding: 10px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .vendor-group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .vendor-group-header label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vendor-group-header input {
+            accent-color: var(--accent);
+            width: 16px;
+            height: 16px;
+        }
+
+        .vendor-group-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .vendor-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(104, 71, 33, 0.08);
+            background: rgba(255, 255, 255, 0.85);
+            font-size: 13px;
+        }
+
+        .vendor-item label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        .vendor-item input {
+            accent-color: var(--accent);
+            width: 16px;
+            height: 16px;
+        }
+
+        .vendor-swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+        }
+
+        .day-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .day-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            padding: 10px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(104, 71, 33, 0.12);
+            background: rgba(255, 255, 255, 0.8);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .day-chip:hover {
+            transform: translateY(-1px);
+            border-color: rgba(217, 119, 6, 0.28);
+        }
+
+        .day-chip.active {
+            background: var(--accent-soft);
+            border-color: rgba(29, 78, 216, 0.4);
+            color: #1e3a8a;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .ghost-button,
+        .solid-button {
+            flex: 1;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(104, 71, 33, 0.12);
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        .solid-button {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            color: white;
+            box-shadow: 0 12px 24px rgba(29, 78, 216, 0.24);
+        }
+
+        .ghost-button {
+            background: rgba(255, 255, 255, 0.82);
+            color: var(--text);
+        }
+
+        .ghost-button:hover,
+        .solid-button:hover {
+            transform: translateY(-1px);
+        }
+
+        .legend-box {
+            padding: 14px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(104, 71, 33, 0.1);
+            min-height: 200px;
+            display: grid;
+            gap: 12px;
+        }
+
+        .legend-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .legend-head strong {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 16px;
+        }
+
+        .legend-head span {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .legend-items {
+            display: grid;
+            gap: 8px;
+            max-height: 220px;
+            overflow: auto;
+            padding-right: 4px;
+        }
+
+        .legend-item {
+            display: grid;
+            grid-template-columns: 14px 1fr auto;
+            gap: 10px;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .legend-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 999px;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+        }
+
+        .legend-item small {
+            color: var(--muted);
+        }
+
+        .footer-note {
+            margin-top: auto;
+            padding-top: 4px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .status-badge {
+            position: absolute;
+            right: 20px;
+            bottom: 20px;
+            z-index: 500;
+            padding: 12px 16px;
+            border-radius: 999px;
+            background: rgba(29, 27, 22, 0.78);
+            color: #fffdf8;
+            font-size: 13px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 12px 28px rgba(20, 12, 3, 0.22);
+        }
+
+        .panel-toggle-floating {
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            z-index: 520;
+            padding: 10px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(29, 78, 216, 0.3);
+            background: rgba(29, 78, 216, 0.12);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            display: none;
+            color: var(--text);
+        }
+
+        .panel-toggle-floating:hover {
+            background: rgba(29, 78, 216, 0.2);
+            transform: translateY(-1px);
+        }
+
+        body.panel-collapsed .panel-toggle-floating {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 18px;
+            box-shadow: 0 16px 34px rgba(31, 26, 18, 0.2);
+        }
+
+        .leaflet-popup-content {
+            margin: 16px 18px;
+            min-width: 250px;
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        .popup-title {
+            margin: 0 0 8px;
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 18px;
+            line-height: 1.05;
+        }
+
+        .popup-list {
+            display: grid;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .popup-list strong {
+            color: var(--text);
+        }
+
+        .loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(243, 239, 228, 0.88);
+            z-index: 700;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+
+        .loading.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-card {
+            padding: 22px 26px;
+            border-radius: 22px;
+            background: rgba(255, 252, 246, 0.96);
+            border: 1px solid rgba(104, 71, 33, 0.12);
+            box-shadow: var(--shadow);
+            text-align: center;
+            max-width: 280px;
+        }
+
+        .loading-card strong {
+            display: block;
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 24px;
+            margin-bottom: 6px;
+        }
+
+        .loading-card p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.55;
+            font-size: 14px;
+        }
+
+        @media (max-width: 1200px) {
+            .shell {
+                grid-template-columns: minmax(280px, 380px) 1fr;
+            }
+
+            .stat-card strong {
+                font-size: 18px;
+            }
+        }
+
+        @media (max-width: 980px) {
+            body {
+                overflow: hidden;
+            }
+
+            #app,
+            #map,
+            .shell {
+                height: 100vh;
+                min-height: 100vh;
+            }
+
+            .shell {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto;
+            }
+
+            .panel {
+                margin: 14px;
+                min-height: auto;
+                max-height: none;
+            }
+
+            #map {
+                height: 100vh;
+                min-height: 100vh;
+            }
+
+            .panel-content {
+                max-height: 70vh;
+            }
+
+            .status-badge {
+                right: 14px;
+                bottom: 14px;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .panel {
+                margin: 12px;
+                padding: 18px;
+            }
+
+            .hero h1 {
+                font-size: 26px;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .legend-box {
+                min-height: 180px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .stats {
+                grid-template-columns: 1fr;
+            }
+
+            .day-toolbar {
+                gap: 6px;
+            }
+
+            .day-chip {
+                min-width: 38px;
+                padding: 8px 10px;
+            }
+
+            #map {
+                height: 100vh;
+                min-height: 100vh;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div id="map"></div>
+
+        <div class="loading" id="loading">
+            <div class="loading-card">
+                <strong>Cargando mapa</strong>
+                <p>Estamos leyendo el CSV de clientes de Uraba y preparando los filtros por vendedor y dias de visita.
+                </p>
+            </div>
+        </div>
+
+        <div class="shell">
+            <aside class="panel">
+                <div class="panel-header">
+                    <div class="brand">
+                        <img src="./unilever-logo.png" alt="Unilever" class="brand-logo" />
+                        <span class="eyebrow">NKM Uraba · mapa comercial</span>
+                    </div>
+                    <button class="panel-toggle" id="collapsePanel" type="button">Ocultar</button>
+                </div>
+
+                <div class="panel-content">
+                    <div class="hero">
+                        <h1>Clientes por vendedor, dia y zona</h1>
+                        <p>
+                            Si seleccionas un solo vendedor, los puntos cambian a colores por dia de visita.
+                            Si mantienes todos los vendedores, cada vendedor conserva su propio color.
+                        </p>
+                    </div>
+
+                    <section class="stats">
+                        <div class="stat-card">
+                            <span>Clientes visibles</span>
+                            <strong id="visibleCount">0</strong>
+                        </div>
+                        <div class="stat-card">
+                            <span>Vendedores</span>
+                            <strong id="vendorCount">0</strong>
+                        </div>
+                        <div class="stat-card">
+                            <span>Modo de color</span>
+                            <strong id="colorMode">-</strong>
+                        </div>
+                    </section>
+
+                    <section class="controls">
+                        <div class="field">
+                            <label>Vendedores</label>
+                            <div class="vendor-box">
+                                <label class="vendor-toggle">
+                                    <input type="checkbox" id="vendorAll" checked />
+                                    <span>Todos los vendedores</span>
+                                </label>
+                                <div class="vendor-list" id="vendorList"></div>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label>Dias de visita</label>
+                            <div class="day-toolbar" id="dayToolbar"></div>
+                        </div>
+
+                    </section>
+
+                    <section class="legend-box">
+                        <div class="legend-head">
+                            <div>
+                                <strong>Leyenda activa</strong>
+                                <span id="legendMode">Coloreando por vendedor</span>
+                            </div>
+                            <span id="legendCount">0 grupos</span>
+                        </div>
+                        <div class="legend-items" id="legendItems"></div>
+                    </section>
+
+                    <div class="actions">
+                        <button class="solid-button" id="fitButton" type="button">Centrar resultados</button>
+                        <button class="ghost-button" id="resetButton" type="button">Resetear filtros</button>
+                    </div>
+
+                    <div class="footer-note">
+                        Fuente: Los puntos con coordenadas validas provienen de la base
+                        de datos MAESTRA URABA
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <button class="panel-toggle-floating" id="showPanel" type="button">Mostrar filtros</button>
+
+        <div class="status-badge" id="statusBadge">Preparando filtros...</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <script>
+        const DAY_DEFS = [
+            { key: "ALL", label: "Todos" },
+            { key: "LU", label: "LU" },
+            { key: "MA", label: "MA" },
+            { key: "MI", label: "MI" },
+            { key: "JU", label: "JU" },
+            { key: "VI", label: "VI" },
+            { key: "SA", label: "SA" },
+            { key: "DO", label: "DO" }
+        ];
+
+        const DAY_LABELS = {
+            LU: "Lunes",
+            MA: "Martes",
+            MI: "Miercoles",
+            JU: "Jueves",
+            VI: "Viernes",
+            SA: "Sabado",
+            DO: "Domingo"
+        };
+
+        const DAY_COLORS = {
+            LU: "#ef4444",
+            MA: "#f97316",
+            MI: "#eab308",
+            JU: "#10b981",
+            VI: "#0ea5e9",
+            SA: "#6366f1",
+            DO: "#ec4899",
+            MULTI: "#7c3aed",
+            RUTA_COMPLETA: "#111827",
+            SIN_DIA: "#94a3b8"
+        };
+
+        const TMD_PRIORITY_PALETTE = [
+            "#d73027",
+            "#313695",
+            "#1a9850",
+            "#fdae61",
+            "#7b3294",
+            "#00a6ca",
+            "#f46d43",
+            "#66a61e",
+            "#c51b7d",
+            "#3a0ca3",
+            "#ffba08",
+            "#008080",
+            "#ef476f",
+            "#8c564b",
+            "#9ef01a",
+            "#0077b6",
+            "#f94144",
+            "#6a4c93",
+            "#2ec4b6",
+            "#e9c46a",
+            "#2d6a4f",
+            "#ff006e",
+            "#577590",
+            "#bc6c25",
+            "#9d4edd",
+            "#40916c"
+        ];
+
+        function generateDistinctPalette(count, offset = 0) {
+            if (count <= 0) {
+                return [];
+            }
+
+            const step = count > 60 ? 3 : count > 40 ? 4 : 5;
+            const candidates = [];
+            for (let hue = 0; hue < 360; hue += step) {
+                candidates.push(hue);
+            }
+
+            const hues = [candidates[0]];
+            while (hues.length < count) {
+                let bestHue = candidates[0];
+                let bestScore = -1;
+                candidates.forEach((candidate) => {
+                    if (hues.includes(candidate)) {
+                        return;
+                    }
+                    let minDist = Infinity;
+                    hues.forEach((existing) => {
+                        const diff = Math.abs(candidate - existing);
+                        const dist = Math.min(diff, 360 - diff);
+                        if (dist < minDist) {
+                            minDist = dist;
+                        }
+                    });
+                    if (minDist > bestScore) {
+                        bestScore = minDist;
+                        bestHue = candidate;
+                    }
+                });
+                hues.push(bestHue);
+            }
+
+            return hues.map((hue, index) => {
+                const shiftedHue = (hue + offset) % 360;
+                const lightness = 42 + (index % 3) * 12;
+                const saturation = 78 - (index % 2) * 8;
+                return `hsl(${shiftedHue} ${saturation}% ${Math.min(lightness, 68)}%)`;
+            });
+        }
+
+        const map = L.map("map", {
+            preferCanvas: true,
+            zoomControl: true
+        }).setView([7.91, -76.66], 10);
+
+        const canvasRenderer = L.canvas({ padding: 0.25 });
+
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+
+        const markersLayer = L.layerGroup().addTo(map);
+
+        const state = {
+            raw: [],
+            filtered: [],
+            selectedVendors: null,
+            selectedDay: "ALL",
+            dayButtons: [],
+            vendorColors: new Map(),
+            vendors: [],
+            vendorGroups: new Map()
+        };
+
+        const elements = {
+            vendorAll: document.getElementById("vendorAll"),
+            vendorList: document.getElementById("vendorList"),
+            dayToolbar: document.getElementById("dayToolbar"),
+            visibleCount: document.getElementById("visibleCount"),
+            vendorCount: document.getElementById("vendorCount"),
+            colorMode: document.getElementById("colorMode"),
+            legendMode: document.getElementById("legendMode"),
+            legendCount: document.getElementById("legendCount"),
+            legendItems: document.getElementById("legendItems"),
+            fitButton: document.getElementById("fitButton"),
+            resetButton: document.getElementById("resetButton"),
+            statusBadge: document.getElementById("statusBadge"),
+            loading: document.getElementById("loading"),
+            collapsePanel: document.getElementById("collapsePanel"),
+            showPanel: document.getElementById("showPanel")
+        };
+
+        function vendorColor(code) {
+            if (state.vendorColors.has(code)) {
+                return state.vendorColors.get(code);
+            }
+            return "#334155";
+        }
+
+        function generateVendorColor(index) {
+            const hue = (index * 137.508) % 360;
+            const lightness = 42 + (index % 2) * 18 + (index % 3) * 4;
+            return `hsl(${hue} 78% ${Math.min(lightness, 65)}%)`;
+        }
+
+        function buildDayButtons() {
+            elements.dayToolbar.innerHTML = "";
+
+            state.dayButtons = DAY_DEFS.map((day) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = `day-chip${day.key === state.selectedDay ? " active" : ""}`;
+                button.textContent = day.label;
+                button.dataset.day = day.key;
+                button.addEventListener("click", () => {
+                    state.selectedDay = day.key;
+                    syncDayButtons();
+                    render();
+                });
+                elements.dayToolbar.appendChild(button);
+                return button;
+            });
+        }
+
+        function syncDayButtons() {
+            state.dayButtons.forEach((button) => {
+                button.classList.toggle("active", button.dataset.day === state.selectedDay);
+            });
+        }
+
+        function parseClient(row) {
+            const visitDays = DAY_DEFS
+                .filter((day) => day.key !== "ALL" && row[`visita_${day.key.toLowerCase()}`] === "1")
+                .map((day) => day.key);
+
+            return {
+                ...row,
+                latitud: Number(row.latitud),
+                longitud: Number(row.longitud),
+                vendorKey: row.cod_asesor || "SIN_ASESOR",
+                vendorLabel: row.asesor ? `${row.cod_asesor} · ${row.asesor}` : (row.cod_asesor || "Sin asesor"),
+                visitDays,
+                visitLabel: row.dias_visita_label || "Sin definir"
+            };
+        }
+
+        function matchesFilters(client) {
+            const vendorMatch = state.selectedVendors === null
+                ? true
+                : state.selectedVendors.size > 0 && state.selectedVendors.has(client.vendorKey);
+            const dayMatch = state.selectedDay === "ALL" || client.visitDays.includes(state.selectedDay);
+            return vendorMatch && dayMatch;
+        }
+
+        function colorForClient(client) {
+            if (!state.selectedVendors || state.selectedVendors.size > 1) {
+                return vendorColor(client.vendorKey);
+            }
+
+            if (state.selectedDay !== "ALL") {
+                return DAY_COLORS[state.selectedDay] || DAY_COLORS.SIN_DIA;
+            }
+
+            if (!client.visitDays.length) {
+                return DAY_COLORS.SIN_DIA;
+            }
+
+            if (client.visitDays.length >= 6) {
+                return DAY_COLORS.RUTA_COMPLETA;
+            }
+
+            if (client.visitDays.length > 1) {
+                return DAY_COLORS.MULTI;
+            }
+
+            return DAY_COLORS[client.visitDays[0]] || DAY_COLORS.SIN_DIA;
+        }
+
+        function labelForClientColor(client) {
+            if (!state.selectedVendors || state.selectedVendors.size > 1) {
+                return client.vendorLabel;
+            }
+
+            if (state.selectedDay !== "ALL") {
+                return DAY_LABELS[state.selectedDay] || state.selectedDay;
+            }
+
+            if (!client.visitDays.length) {
+                return "Sin dia definido";
+            }
+
+            if (client.visitDays.length >= 6) {
+                return "Ruta completa";
+            }
+
+            if (client.visitDays.length > 1) {
+                return client.visitLabel;
+            }
+
+            return DAY_LABELS[client.visitDays[0]] || client.visitDays[0];
+        }
+
+        function createPopup(client) {
+            return `
+                <article>
+                    <h3 class="popup-title">${client.cliente_label || "Cliente"}</h3>
+                    <ul class="popup-list">
+                        <li><strong>Vendedor:</strong> ${client.vendorLabel}</li>
+                        <li><strong>Dias:</strong> ${client.visitLabel}</li>
+                        <li><strong>Direccion:</strong> ${client.direccion || "Sin direccion"}</li>
+                        <li><strong>Ciudad:</strong> ${client.ciudad || "Sin ciudad"}${client.barrio ? ` · ${client.barrio}` : ""}</li>
+                        <li><strong>Telefono:</strong> ${client.telefono || "Sin telefono"}</li>
+                        <li><strong>Canal:</strong> ${client.canal || "Sin canal"}</li>
+                    </ul>
+                </article>
+            `;
+        }
+
+        function renderLegend(clients) {
+            const groups = new Map();
+
+            clients.forEach((client) => {
+                const key = labelForClientColor(client);
+                if (!groups.has(key)) {
+                    groups.set(key, { color: colorForClient(client), total: 0 });
+                }
+                groups.get(key).total += 1;
+            });
+
+            const sortedEntries = [...groups.entries()].sort((a, b) => b[1].total - a[1].total);
+            elements.legendItems.innerHTML = "";
+
+            sortedEntries.forEach(([label, meta]) => {
+                const item = document.createElement("div");
+                item.className = "legend-item";
+                item.innerHTML = `
+                    <span class="legend-swatch" style="background:${meta.color}"></span>
+                    <span>${label}</span>
+                    <small>${meta.total}</small>
+                `;
+                elements.legendItems.appendChild(item);
+            });
+
+            if (!sortedEntries.length) {
+                elements.legendItems.innerHTML = "<small style='color: var(--muted);'>No hay clientes para la combinacion actual.</small>";
+            }
+
+            elements.legendCount.textContent = `${sortedEntries.length} grupos`;
+            elements.legendMode.textContent = state.selectedVendors === null || state.selectedVendors.size > 1
+                ? "Coloreando por vendedor"
+                : "Coloreando por dia de visita";
+        }
+
+        function updateStats(clients) {
+            const visibleVendors = new Set(clients.map((client) => client.vendorKey));
+            elements.visibleCount.textContent = clients.length.toLocaleString("es-CO");
+            elements.vendorCount.textContent = visibleVendors.size.toLocaleString("es-CO");
+            elements.colorMode.textContent = state.selectedVendors === null || state.selectedVendors.size > 1 ? "Vendedor" : "Dia";
+
+            if (!clients.length) {
+                elements.statusBadge.textContent = "Sin resultados con los filtros actuales";
+                return;
+            }
+
+            const vendorText = state.selectedVendors === null
+                ? "Todos los vendedores"
+                : state.selectedVendors.size === 0
+                    ? "Sin vendedores"
+                    : state.selectedVendors.size === 1
+                        ? `Vendedor ${[...state.selectedVendors][0]}`
+                        : `${state.selectedVendors.size} vendedores`;
+            const dayText = state.selectedDay === "ALL" ? "todos los dias" : (DAY_LABELS[state.selectedDay] || state.selectedDay);
+            elements.statusBadge.textContent = `${clients.length.toLocaleString("es-CO")} clientes · ${vendorText} · ${dayText}`;
+        }
+
+        function render() {
+            state.filtered = state.raw.filter(matchesFilters);
+            markersLayer.clearLayers();
+
+            state.filtered.forEach((client) => {
+                const color = colorForClient(client);
+                const marker = L.circleMarker([client.latitud, client.longitud], {
+                    renderer: canvasRenderer,
+                    radius: 5,
+                    weight: 1,
+                    color,
+                    fillColor: color,
+                    fillOpacity: 0.68
+                });
+
+                marker.bindPopup(createPopup(client), {
+                    maxWidth: 320
+                });
+                markersLayer.addLayer(marker);
+            });
+
+            renderLegend(state.filtered);
+            updateStats(state.filtered);
+        }
+
+        function fitToFiltered() {
+            if (!state.filtered.length) {
+                return;
+            }
+
+            const bounds = L.latLngBounds(state.filtered.map((client) => [client.latitud, client.longitud]));
+            map.fitBounds(bounds.pad(0.08), { animate: true, maxZoom: 14 });
+        }
+
+        function buildVendorColors(vendors) {
+            state.vendorColors = new Map();
+            const tmdVendors = vendors.filter(([value]) => String(value).toUpperCase().startsWith("TMD"));
+            const otherVendors = vendors.filter(([value]) => !String(value).toUpperCase().startsWith("TMD"));
+
+            const otherPalette = generateDistinctPalette(otherVendors.length, 17);
+
+            tmdVendors.forEach(([value], index) => {
+                if (TMD_PRIORITY_PALETTE[index]) {
+                    state.vendorColors.set(value, TMD_PRIORITY_PALETTE[index]);
+                    return;
+                }
+                state.vendorColors.set(value, generateVendorColor(index));
+            });
+
+            otherVendors.forEach(([value], index) => {
+                if (otherPalette[index]) {
+                    state.vendorColors.set(value, otherPalette[index]);
+                    return;
+                }
+                state.vendorColors.set(value, generateVendorColor(index + tmdVendors.length));
+            });
+
+            const tmdOverrides = new Map([
+                ["TMD1622", "#264653"],
+                ["TMD1626", "#ff8c00"]
+            ]);
+
+            tmdOverrides.forEach((color, code) => {
+                if (state.vendorColors.has(code)) {
+                    state.vendorColors.set(code, color);
+                }
+            });
+        }
+
+        function getVendorGroup(code) {
+            if (!code) {
+                return "OTROS";
+            }
+            const normalized = code.toUpperCase();
+            const groups = ["MMD", "MNMD", "MXMD", "TMD"];
+            const found = groups.find((group) => normalized.startsWith(group));
+            return found || "OTROS";
+        }
+
+        function populateVendorFilter() {
+            const vendors = [...new Map(
+                state.raw.map((client) => [client.vendorKey, client.vendorLabel])
+            ).entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
+
+            state.vendors = vendors;
+            buildVendorColors(vendors);
+
+            const grouped = new Map();
+            vendors.forEach(([value, label]) => {
+                const group = getVendorGroup(value);
+                if (!grouped.has(group)) {
+                    grouped.set(group, []);
+                }
+                grouped.get(group).push([value, label]);
+            });
+            state.vendorGroups = grouped;
+
+            elements.vendorList.innerHTML = "";
+
+            [...grouped.entries()].forEach(([groupName, groupVendors]) => {
+                const group = document.createElement("div");
+                group.className = "vendor-group";
+                group.innerHTML = `
+                    <div class="vendor-group-header">
+                        <label>
+                            <input type="checkbox" class="group-check" data-group="${groupName}" />
+                            <span>${groupName}</span>
+                        </label>
+                        <span>${groupVendors.length} vendedores</span>
+                    </div>
+                    <div class="vendor-group-list"></div>
+                `;
+
+                const groupList = group.querySelector(".vendor-group-list");
+                groupVendors.forEach(([value, label]) => {
+                    const item = document.createElement("div");
+                    item.className = "vendor-item";
+                    item.innerHTML = `
+                        <label>
+                            <input type="checkbox" value="${value}" class="vendor-check" data-group="${groupName}" />
+                            <span>${label}</span>
+                        </label>
+                        <span class="vendor-swatch" style="background:${vendorColor(value)}"></span>
+                    `;
+                    groupList.appendChild(item);
+                });
+
+                elements.vendorList.appendChild(group);
+            });
+        }
+
+        function loadCsv() {
+            Papa.parse("./uraba_mapa.csv", {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: ({ data }) => {
+                    state.raw = data
+                        .map(parseClient)
+                        .filter((client) => client.vendorKey !== "99")
+                        .filter((client) => Number.isFinite(client.latitud) && Number.isFinite(client.longitud));
+
+                    populateVendorFilter();
+                    syncVendorCheckboxes(true);
+                    buildDayButtons();
+                    render();
+                    fitToFiltered();
+                    elements.loading.classList.add("hidden");
+                },
+                error: () => {
+                    elements.loading.classList.remove("hidden");
+                    elements.statusBadge.textContent = "No se pudo cargar uraba_mapa.csv";
+                    document.querySelector(".loading-card").innerHTML = `
+                        <strong>Error de carga</strong>
+                        <p>No encontramos <code>uraba_mapa.csv</code> junto al <code>index.html</code>. Genera el CSV y vuelve a abrir el mapa.</p>
+                    `;
+                }
+            });
+        }
+
+        function updateGroupCheckbox(groupName) {
+            const groupChecks = elements.vendorList.querySelectorAll(`.vendor-check[data-group="${groupName}"]`);
+            const groupToggle = elements.vendorList.querySelector(`.group-check[data-group="${groupName}"]`);
+            if (!groupToggle) {
+                return;
+            }
+            const total = groupChecks.length;
+            const checked = [...groupChecks].filter((check) => check.checked).length;
+            groupToggle.checked = total > 0 && checked === total;
+        }
+
+        function collectSelectedVendors() {
+            const checks = elements.vendorList.querySelectorAll(".vendor-check");
+            const selected = [...checks].filter((check) => check.checked).map((check) => check.value);
+            if (!selected.length) {
+                state.selectedVendors = new Set();
+                elements.vendorAll.checked = false;
+                return;
+            }
+            state.selectedVendors = new Set(selected);
+            elements.vendorAll.checked = selected.length === state.vendors.length;
+
+            const groups = new Set([...checks].map((check) => check.dataset.group));
+            groups.forEach(updateGroupCheckbox);
+        }
+
+        function syncVendorCheckboxes(selectAll) {
+            const checks = elements.vendorList.querySelectorAll(".vendor-check");
+            checks.forEach((check) => {
+                check.checked = selectAll;
+            });
+            const groupToggles = elements.vendorList.querySelectorAll(".group-check");
+            groupToggles.forEach((check) => {
+                check.checked = selectAll;
+            });
+            state.selectedVendors = selectAll ? null : new Set();
+            elements.vendorAll.checked = selectAll;
+        }
+
+        elements.vendorAll.addEventListener("change", (event) => {
+            const selectAll = event.target.checked;
+            syncVendorCheckboxes(selectAll);
+            render();
+        });
+
+        elements.vendorList.addEventListener("change", (event) => {
+            if (!event.target.classList.contains("vendor-check")) {
+                if (event.target.classList.contains("group-check")) {
+                    const groupName = event.target.dataset.group;
+                    const groupChecks = elements.vendorList.querySelectorAll(`.vendor-check[data-group="${groupName}"]`);
+                    groupChecks.forEach((check) => {
+                        check.checked = event.target.checked;
+                    });
+                    collectSelectedVendors();
+                    render();
+                }
+                return;
+            }
+            collectSelectedVendors();
+            render();
+        });
+
+        elements.fitButton.addEventListener("click", fitToFiltered);
+        elements.resetButton.addEventListener("click", () => {
+            state.selectedVendors = null;
+            state.selectedDay = "ALL";
+            syncVendorCheckboxes(true);
+            syncDayButtons();
+            render();
+            fitToFiltered();
+        });
+
+        function setPanelCollapsed(collapsed) {
+            document.body.classList.toggle("panel-collapsed", collapsed);
+        }
+
+        elements.collapsePanel.addEventListener("click", () => {
+            setPanelCollapsed(true);
+        });
+
+        elements.showPanel.addEventListener("click", () => {
+            setPanelCollapsed(false);
+        });
+
+        loadCsv();
+    </script>
+</body>
+
+</html>
