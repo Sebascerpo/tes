@@ -1062,6 +1062,10 @@
             zoomControl: true
         }).setView([6.2442, -75.5812], 11);
 
+        map.createPane("userLocation");
+        map.getPane("userLocation").style.zIndex = 650;
+        map.getPane("userLocation").style.pointerEvents = "none";
+
         const canvasRenderer = L.canvas({ padding: 0.25 });
 
         L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
@@ -1583,8 +1587,7 @@
                     if (userMarker) {
                         userMarker.setLatLng([lat, lng]);
                     } else {
-                        userMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 1000 }).addTo(map);
-                        userMarker.bindPopup("<strong>Tu ubicaci\u00f3n</strong>");
+                        userMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 1000, interactive: false, pane: "userLocation" }).addTo(map);
                     }
 
                     if (userAccuracyCircle) {
@@ -1596,7 +1599,9 @@
                             color: "#0ea5e9",
                             fillColor: "#0ea5e9",
                             fillOpacity: 0.1,
-                            weight: 1
+                            weight: 1,
+                            interactive: false,
+                            pane: "userLocation"
                         }).addTo(map);
                     }
 
