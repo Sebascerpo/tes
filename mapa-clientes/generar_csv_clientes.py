@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pandas as pd
 
@@ -27,13 +28,53 @@ def parse_visit_days(value: object) -> list[str]:
     if not raw:
         return []
 
-    normalized = "".join(char for char in raw if char.isalpha())
+    # Map full day names or abbreviations
+    full_day_map = {
+        "LUNES": "LU",
+        "MARTES": "MA",
+        "MIERCOLES": "MI",
+        "MIÉRCOLES": "MI",
+        "JUEVES": "JU",
+        "VIERNES": "VI",
+        "SABADO": "SA",
+        "SÁBADO": "SA",
+        "DOMINGO": "DO",
+    }
+    
+    three_letter_map = {
+        "LUN": "LU",
+        "MAR": "MA",
+        "MIE": "MI",
+        "JUE": "JU",
+        "VIE": "VI",
+        "SAB": "SA",
+        "DOM": "DO",
+    }
+
+    # Split raw string into alphabetic tokens
+    tokens = re.split(r'[^A-ZÁÉÍÓÚÑ]+', raw)
     days: list[str] = []
 
-    for index in range(0, len(normalized), 2):
-        token = normalized[index:index + 2]
-        if token in DAY_MAP and token not in days:
-            days.append(token)
+    for token in tokens:
+        if not token:
+            continue
+        if token in full_day_map:
+            day_abbr = full_day_map[token]
+            if day_abbr not in days:
+                days.append(day_abbr)
+        elif token in three_letter_map:
+            day_abbr = three_letter_map[token]
+            if day_abbr not in days:
+                days.append(day_abbr)
+        elif len(token) <= 2:
+            if token in DAY_MAP and token not in days:
+                days.append(token)
+        else:
+            # Fallback for old format like LUMAMIJUVISA
+            for index in range(0, len(token), 2):
+                subtoken = token[index:index + 2]
+                if subtoken in DAY_MAP and subtoken not in days:
+                    days.append(subtoken)
 
     return [day for day in DAY_ORDER if day in days]
 
@@ -55,8 +96,10 @@ def build_popup_name(row: pd.Series) -> str:
 
 
 def main() -> None:
-    project_dir = Path(__file__).resolve().parent.parent
+    script_dir = Path(__file__).resolve().parent
+    project_dir = script_dir.parent
     input_candidates = [
+        script_dir / "RUTAS TAT JUNIO1 2026.xlsx",
         project_dir / "base-de-datos-nkm.xlsx",
         project_dir / "base-de-datos-NKM.xlsx",
         project_dir / "clientes_por_asesor_depurado.xlsx",
@@ -64,12 +107,12 @@ def main() -> None:
     input_file = next((path for path in input_candidates if path.exists()), None)
     if input_file is None:
         raise FileNotFoundError(
-            "No se encontró una base de clientes válida. Esperaba base-de-datos-nkm.xlsx, "
-            "base-de-datos-NKM.xlsx o clientes_por_asesor_depurado.xlsx en la raiz del proyecto."
+            "No se encontró una base de clientes válida. Esperaba RUTAS TAT JUNIO1 2026.xlsx, "
+            "base-de-datos-nkm.xlsx, base-de-datos-NKM.xlsx o clientes_por_asesor_depurado.xlsx."
         )
-    output_file = Path(__file__).resolve().parent / "clientes_mapa.csv"
+    output_file = script_dir / "clientes_mapa.csv"
 
-    usecols = [
+    expected_cols = [
         "Cod Cliente",
         "Nombre Cliente",
         "Documento",
@@ -82,6 +125,7 @@ def main() -> None:
         "Cod.Asesor",
         "Asesor",
         "Dias de visita",
+        "DIA VISITA",
         "Frecuencia visita",
         "Canal",
         "Estado",
@@ -89,7 +133,29 @@ def main() -> None:
         "Coordenada X",
     ]
 
-    df = pd.read_excel(input_file, usecols=usecols)
+    xl = pd.ExcelFile(input_file)
+    sheet_name = "TOTALMAESTRA" if "TOTALMAESTRA" in xl.sheet_names else 0
+    
+    # Read headers to see what columns exist
+    df_header = pd.read_excel(input_file, sheet_name=sheet_name, nrows=0)
+    existing_cols = [col for col in expected_cols if col in df_header.columns]
+    
+    df = pd.read_excel(input_file, sheet_name=sheet_name, usecols=existing_cols)
+    
+    if "DIA VISITA" in df.columns and "Dias de visita" not in df.columns:
+        df = df.rename(columns={"DIA VISITA": "Dias de visita"})
+        
+    for col in ["Nombre negocio", "Frecuencia visita", "Canal", "Estado", "Dias de visita"]:
+        if col not in df.columns:
+            if col == "Estado":
+                df[col] = "Activo"
+            elif col == "Canal":
+                df[col] = "001 - TRADICIONAL"
+            elif col == "Frecuencia visita":
+                df[col] = "SS"
+            else:
+                df[col] = ""
+
     df["Coordenada Y"] = pd.to_numeric(df["Coordenada Y"], errors="coerce")
     df["Coordenada X"] = pd.to_numeric(df["Coordenada X"], errors="coerce")
     df = df.dropna(subset=["Coordenada Y", "Coordenada X"]).copy()
